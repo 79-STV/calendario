@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cargador de juegos X7</title>
+<style>
+  :root {
+    --bg: #0e1420; --panel: #161e2e; --panel2: #1c2638; --line: #2a3650;
+    --text: #e6ebf5; --muted: #8d9bb5; --accent: #35c2b0; --accent2: #5aa0ff;
+    --ok: #4cd08a; --warn: #f2c14e; --err: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { padding: 14px 24px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0; }
+  header p { margin: 0; color: var(--muted); }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 18px; padding: 18px 24px; align-items: start; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  h2 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  h2 .n { background: var(--accent); color: #05221e; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; }
+  button, select, input[type=text] { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; }
+  input[type=text], textarea { width: 100%; }
+  textarea { font: 12px Consolas, monospace; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 92px; resize: vertical; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #05221e; border-color: var(--accent); font-weight: 700; }
+  button.primary:disabled { background: var(--panel2); color: var(--muted); border-color: var(--line); }
+  .muted { color: var(--muted); }
+  code, .mono { font-family: Consolas, "Courier New", monospace; }
+  #lost { display: none; background: #3a1d1d; border-bottom: 1px solid var(--err); color: #ffc9c9; padding: 10px 24px; }
+  #cardState { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); word-break: break-all; }
+  #cardState.ok { border-color: var(--ok); }
+  #cardState.err { border-color: var(--err); color: #ffc9c9; }
+  #drives { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  #drives button { text-align: left; font-family: Consolas, monospace; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tabs button { padding: 9px 18px; border-radius: 999px; }
+  .tabs button.on { background: var(--accent); color: #05221e; border-color: var(--accent); font-weight: 700; }
+  #drop { border: 2px dashed var(--line); border-radius: 12px; padding: 26px; text-align: center; transition: .15s; }
+  #drop.over { border-color: var(--accent); background: rgba(53,194,176,.08); }
+  #drop .big { font-size: 17px; margin-bottom: 6px; }
+  #drop .btns { margin-top: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 14px 0 8px; }
+  .toolbar .sp, .sp { flex: 1; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 6px 8px; border-bottom: 1px solid #202b41; vertical-align: top; }
+  tr.blocked td { opacity: .65; }
+  td.name { max-width: 300px; word-break: break-word; }
+  td.dest, td.url { font-family: Consolas, monospace; font-size: 12px; color: #b7c4de; word-break: break-all; }
+  td select { max-width: 210px; }
+  td input[type=text] { padding: 4px 8px; min-width: 200px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); margin-left: 6px; color: var(--muted); }
+  .note { font-size: 12px; margin-top: 3px; }
+  .note.warn { color: var(--warn); } .note.err { color: var(--err); } .note.ok { color: var(--ok); } .note.info { color: var(--muted); }
+  .empty { text-align: center; padding: 22px; color: var(--muted); }
+  .fam { margin: 12px 0 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { position: relative; border: 1px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 5px 8px; cursor: pointer; font-size: 12px; user-select: none; }
+  .chip .f { font-family: Consolas, monospace; color: var(--accent2); }
+  .chip .nm { color: var(--muted); display: block; font-size: 11px; }
+  .chip:hover { border-color: var(--accent); }
+  .chip.has { border-color: var(--accent); background: rgba(53,194,176,.12); }
+  .chip.hl { outline: 2px solid var(--accent2); }
+  .chip .q { position: absolute; top: -7px; right: -6px; background: var(--accent); color: #05221e; font-weight: 700; font-size: 11px; border-radius: 999px; min-width: 18px; text-align: center; padding: 0 5px; }
+  .chip .c { position: absolute; bottom: -7px; right: -4px; background: #2a3650; color: var(--text); font-size: 10px; border-radius: 999px; padding: 0 5px; }
+  .chip .nw { position: absolute; bottom: -7px; right: -4px; background: #3a3150; color: #d6c7ff; font-size: 10px; border-radius: 999px; padding: 0 5px; }
+  .chip .b { color: var(--warn); }
+  .legend { margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .progress { height: 12px; background: var(--panel2); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); margin-top: 10px; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+  .mini { height: 8px; margin-top: 4px; }
+  #log { margin-top: 10px; max-height: 220px; overflow: auto; font-size: 12px; }
+  #log div { padding: 2px 0; border-bottom: 1px solid #202b41; }
+  .row2 { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  label.chk { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .legalbox { font-size: 12px; color: var(--muted); border-left: 3px solid var(--warn); padding: 6px 10px; margin: 10px 0; background: rgba(242,193,78,.06); }
+  .grid2 { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="lost">El programa se cerró o dejó de responder. Ciérralo y ábrelo de nuevo.</div>
+<header>
+  <h1>Cargador de juegos X7</h1>
+  <p>Descarga, clasifica y copia tus juegos a la tarjeta en la carpeta correcta.</p>
+</header>
+
+<main>
+  <aside>
+    <section>
+      <h2><span class="n">1</span> Tarjeta</h2>
+      <div class="muted">Conecta la consola con «Transfer files» o pon la tarjeta en un lector.</div>
+      <div id="drives"></div>
+      <div class="grid2">
+        <input type="text" id="pathIn" placeholder="O escribe la ruta, por ejemplo E:\roms" spellcheck="false">
+        <button id="btnPath">Usar</button>
+      </div>
+      <div style="margin-top:8px"><button id="btnDetect">Buscar tarjeta de nuevo</button></div>
+      <div id="cardState" class="muted">Aún no has elegido la tarjeta.</div>
+    </section>
+    <section style="margin-top:18px">
+      <h2>Mapa de carpetas</h2>
+      <div class="muted">Cada cuadro es una carpeta de <code>roms/</code>. La burbuja verde indica cuántos juegos vas a copiar a esa carpeta. Haz clic en un cuadro para mandar ahí los juegos que marques en la lista.</div>
+      <div id="map"></div>
+      <div class="legend"><span class="b">●</span> = necesita archivo BIOS (pasa el ratón por encima). Gris = elementos que ya hay en la tarjeta. Violeta = la carpeta se creará.</div>
+    </section>
+  </aside>
+
+  <div>
+    <div class="tabs">
+      <button id="tabGames" class="on">Mis juegos</button>
+      <button id="tabDl">Descargas</button>
+    </div>
+
+    <div id="paneGames">
+      <section>
+        <h2><span class="n">2</span> Tus juegos</h2>
+        <div id="drop">
+          <div class="big">Suelta aquí archivos o carpetas de juegos</div>
+          <div class="muted">Una carpeta con un juego de varios archivos (por ejemplo .cue y .bin) se copia entera. Una carpeta llamada como un sistema (gba, snes, psx…) se reparte sola.</div>
+          <div class="btns">
+            <button id="btnFiles">Elegir archivos…</button>
+            <button id="btnFolder">Elegir carpeta…</button>
+          </div>
+          <input id="inFiles" type="file" multiple hidden>
+          <input id="inFolder" type="file" webkitdirectory hidden>
+        </div>
+        <div class="toolbar" id="toolbar" hidden>
+          <span class="muted">Con los marcados:</span>
+          <select id="bulkSys"></select>
+          <button id="btnAssign">Asignar sistema</button>
+          <button id="btnRemove">Quitar</button>
+          <span class="sp"></span>
+          <button id="btnClear">Vaciar lista</button>
+        </div>
+        <div id="empty" class="empty">Todavía no hay juegos en la lista.</div>
+        <table id="tbl" hidden>
+          <thead><tr><th><input type="checkbox" id="chkAll"></th><th>Juego</th><th>Tamaño</th><th>Sistema</th><th>Se copiará a</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+      <section style="margin-top:18px">
+        <h2><span class="n">3</span> Copiar</h2>
+        <div id="summary" class="muted">Elige la tarjeta y añade juegos.</div>
+        <div class="row2">
+          <label class="chk"><input type="checkbox" id="chkOver"> Sobrescribir archivos que ya existen</label>
+          <span class="sp"></span>
+          <button id="btnCopy" class="primary" disabled>Copiar a la tarjeta</button>
+        </div>
+        <div class="progress"><div id="bar"></div></div>
+        <div id="log"></div>
+      </section>
+    </div>
+
+    <div id="paneDl" hidden>
+      <section>
+        <h2>Enlaces para descargar</h2>
+        <div class="legalbox">Usa solo enlaces de archivos que tengas derecho a descargar: juegos gratuitos, shareware, homebrew o copias de tus propios juegos. Los archivos se guardan directamente en la carpeta del sistema en la tarjeta.</div>
+        <textarea id="dlText" placeholder="Pega aquí enlaces directos a archivos, uno por línea" spellcheck="false"></textarea>
+        <div class="row2" style="margin-top:8px">
+          <button id="btnAddLinks">Añadir a la lista</button>
+          <span class="muted">o</span>
+          <input type="text" id="pageUrl" placeholder="Dirección de una página con enlaces" spellcheck="false" style="flex:1; min-width:240px; width:auto">
+          <button id="btnFindLinks">Buscar enlaces</button>
+        </div>
+        <div id="findNote" class="note info"></div>
+      </section>
+      <section style="margin-top:18px">
+        <h2>Lista de descargas</h2>
+        <div class="toolbar" id="dlToolbar" hidden>
+          <input type="text" id="dlFilter" placeholder="Filtrar por nombre" style="width:200px">
+          <span class="muted">Con los marcados:</span>
+          <select id="dlBulkSys"></select>
+          <button id="btnDlAssign">Asignar sistema</button>
+          <button id="btnDlRemove">Quitar</button>
+          <span class="sp"></span>
+          <button id="btnDlStart" class="primary">Descargar marcados</button>
+        </div>
+        <div id="dlEmpty" class="empty">No hay enlaces en la lista.</div>
+        <table id="dlTbl" hidden>
+          <thead><tr><th><input type="checkbox" id="dlAll"></th><th>Nombre del archivo</th><th>Sistema</th><th>Se guardará en</th></tr></thead>
+          <tbody id="dlRows"></tbody>
+        </table>
+      </section>
+      <section style="margin-top:18px">
+        <h2>Descargas en curso</h2>
+        <div class="toolbar"><span class="sp"></span><button id="btnJobsClear">Limpiar terminadas</button></div>
+        <div id="jobsEmpty" class="empty">Todavía no has descargado nada.</div>
+        <table id="jobsTbl" hidden>
+          <thead><tr><th>Archivo</th><th>Sistema</th><th style="width:36%">Progreso</th><th></th></tr></thead>
+          <tbody id="jobsRows"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+"use strict";
+const TOKEN = "__X7_TOKEN__";
+
+/* ---------- Datos de los sistemas (carpetas de X7 Game, nombres de RecalBox) ---------- */
+const FAMILIES = [
+  ["nintendo", "Nintendo"], ["sega", "Sega"], ["nec", "NEC, SNK y otros portátiles"],
+  ["atari", "Atari"], ["clasicas", "Otras consolas clásicas"], ["pc", "Computadoras"],
+  ["sony", "PlayStation"], ["arcade", "Arcade"], ["fantasia", "Juegos caseros y aventuras"]
+];
+const S = (id, name, fam, exts = [], bios = "") => ({ id, name, fam, exts, bios });
+const SYSTEMS = [
+  S("nes", "NES / Famicom", "nintendo", ["nes", "unf", "unif"]),
+  S("fds", "Famicom Disk System", "nintendo", ["fds", "qd"], "disksys.rom en bios/"),
+  S("snes", "Super Nintendo", "nintendo", ["sfc", "smc", "swc", "fig"]),
+  S("gb", "Game Boy", "nintendo", ["gb"]),
+  S("gbc", "Game Boy Color", "nintendo", ["gbc"]),
+  S("gba", "Game Boy Advance", "nintendo", ["gba"]),
+  S("pokemini", "Pokémon mini", "nintendo", ["min"]),
+  S("virtualboy", "Virtual Boy", "nintendo", ["vb", "vboy"]),
+  S("gw", "Game & Watch", "nintendo", ["mgw"]),
+  S("mastersystem", "Master System", "sega", ["sms"]),
+  S("megadrive", "Mega Drive / Genesis", "sega", ["md", "gen", "smd"]),
+  S("gamegear", "Game Gear", "sega", ["gg"]),
+  S("sg1000", "SG-1000", "sega", ["sg"]),
+  S("segacd", "Sega CD / Mega CD", "sega", [], "bios_CD_U.bin, bios_CD_E.bin o bios_CD_J.bin (basta una región) en bios/"),
+  S("sega32x", "Sega 32X", "sega", ["32x"]),
+  S("pico", "Sega Pico", "sega"),
+  S("pcengine", "PC Engine / TurboGrafx", "nec", ["pce"]),
+  S("pcenginecd", "PC Engine CD", "nec", [], "syscard3.pce en bios/"),
+  S("supergrafx", "SuperGrafx", "nec", ["sgx"]),
+  S("ngp", "Neo Geo Pocket", "nec", ["ngp"]),
+  S("ngpc", "Neo Geo Pocket Color", "nec", ["ngc"]),
+  S("wswan", "WonderSwan", "nec", ["ws"]),
+  S("wswanc", "WonderSwan Color", "nec", ["wsc"]),
+  S("supervision", "Watara Supervision", "nec", ["sv"]),
+  S("atari2600", "Atari 2600", "atari", ["a26"]),
+  S("atari5200", "Atari 5200", "atari", ["a52"]),
+  S("atari7800", "Atari 7800", "atari", ["a78"]),
+  S("lynx", "Atari Lynx", "atari", ["lnx"]),
+  S("atari800", "Atari 800", "atari", ["atr", "xex", "xfd", "atx", "car"]),
+  S("atarist", "Atari ST", "atari", ["st", "msa"]),
+  S("colecovision", "ColecoVision", "clasicas", ["col", "cv"], "colecovision.rom (o coleco.rom / os7.u2) en bios/"),
+  S("intellivision", "Intellivision", "clasicas", ["int"], "exec.bin y grom.bin en bios/"),
+  S("vectrex", "Vectrex", "clasicas", ["vec"]),
+  S("o2em", "Odyssey² / Videopac", "clasicas", [], "o2rom.bin en bios/"),
+  S("channelf", "Fairchild Channel F", "clasicas", ["chf"], "sl31253.bin o sl90025.bin, y sl31254.bin en bios/"),
+  S("msx1", "MSX", "pc", ["mx1"]),
+  S("msx2", "MSX2", "pc", ["mx2"]),
+  S("zxspectrum", "ZX Spectrum", "pc", ["tzx", "z80", "szx"]),
+  S("zx81", "ZX81", "pc"),
+  S("amstradcpc", "Amstrad CPC", "pc", ["cdt", "cpr"]),
+  S("c64", "Commodore 64", "pc", ["d64", "t64", "g64", "crt", "x64"], "ROMs de VICE (basic, kernal, chargen) en bios/vice/C64/"),
+  S("vic20", "Commodore VIC-20", "pc", [], "ROMs de VICE en bios/vice/VIC20/"),
+  S("amiga600", "Amiga", "pc", ["adf", "adz", "dms", "hdf"], "kick13.rom en bios/"),
+  S("pc88", "NEC PC-8800", "pc", [], "ROMs de QUASI88 en bios/quasi88/"),
+  S("x1", "Sharp X1", "pc", ["2d", "88d"]),
+  S("dos", "DOS", "pc", ["dosz"]),
+  S("scummvm", "ScummVM", "pc", ["scummvm"]),
+  S("psx", "PlayStation", "sony", ["pbp"]),
+  S("pocketstation", "PocketStation", "sony", ["mcs", "pss", "gme", "mcd"], "pocketstation.bin en bios/"),
+  S("neogeo", "Neo Geo", "arcade", [], "neogeo.zip junto a los juegos, en roms/neogeo/"),
+  S("mame", "Arcade (MAME)", "arcade", [], "neogeo.zip junto a los juegos de Neo Geo"),
+  S("fbneo", "Arcade (FB Alpha)", "arcade", [], "neogeo.zip junto a los juegos de Neo Geo"),
+  S("pico8", "PICO-8", "fantasia", ["p8"]),
+  S("tic80", "TIC-80", "fantasia", ["tic"]),
+  S("lowresnx", "LowRes NX", "fantasia", ["nx"]),
+  S("arduboy", "Arduboy", "fantasia", ["hex", "arduboy"]),
+  S("chip8", "CHIP-8", "fantasia", ["ch8", "sc8", "xo8"]),
+  S("vaporspec", "VaporSpec", "fantasia", ["vaporbin"])
+];
+const SYS = Object.fromEntries(SYSTEMS.map(s => [s.id, s]));
+const EXT_MAP = {};
+SYSTEMS.forEach(s => s.exts.forEach(e => { EXT_MAP[e] = s.id; }));
+
+const CD_NOTE = "Disco: se asigna PlayStation por defecto. Si es de Sega CD o PC Engine CD, cámbialo.";
+const CD = { sys: "psx", alts: ["segacd", "pcenginecd"], note: CD_NOTE };
+const DEFAULTS = {
+  cue: CD, chd: CD, iso: CD, img: CD, m3u: CD,
+  ipf: { sys: "amiga600", alts: ["atarist"], note: "Disco .ipf: Amiga por defecto. Si es de Atari ST, cámbialo." },
+  d88: { sys: "pc88", alts: ["x1"], note: "Disco .d88: PC-8800 por defecto. Si es de Sharp X1, cámbialo." },
+  tap: { sys: "zxspectrum", alts: ["c64"], note: "Cinta .tap: ZX Spectrum por defecto. Si es de Commodore, cámbialo." },
+  sna: { sys: "zxspectrum", alts: ["amstradcpc"], note: "Estado .sna: ZX Spectrum por defecto. Si es de Amstrad CPC, cámbialo." },
+  prg: { sys: "c64", alts: ["vic20"], note: "Programa .prg: Commodore 64 por defecto. Si es de VIC-20, cámbialo." },
+  bin: { sys: null, note: "Archivo .bin: puede ser Mega Drive, Atari, PlayStation u otro. Elige el sistema. Si es una pista de un CD, ponla junto a su .cue en una carpeta." },
+  zip: { sys: null, note: "Archivo .zip: elige el sistema (arcade, Neo Geo, DOS, cualquier consola…)." },
+  dsk: { sys: null, note: "Archivo .dsk: puede ser MSX o Amstrad CPC. Elige el sistema." },
+  rom: { sys: null, note: "Archivo .rom: no sé de qué sistema es. Elígelo tú." }
+};
+const UNSUPPORTED = {
+  nds: "Nintendo DS", dsi: "Nintendo DS", "3ds": "Nintendo 3DS", cia: "Nintendo 3DS",
+  z64: "Nintendo 64", n64: "Nintendo 64", v64: "Nintendo 64",
+  gcm: "GameCube", gcz: "GameCube", rvz: "GameCube / Wii", wbfs: "Wii", wad: "Wii",
+  nsp: "Nintendo Switch", xci: "Nintendo Switch", cso: "PSP", gdi: "Dreamcast", cdi: "Dreamcast"
+};
+const BAD_ARCHIVE = new Set(["7z", "rar"]);
+const NOT_GAME = new Set(["txt", "nfo", "jpg", "jpeg", "png", "gif", "xml", "pdf", "ini", "sav", "srm", "state", "db", "url", "md5", "sfv", "dat", "log", "exe", "dll"]);
+
+const ALIASES = {
+  ps1: "psx", psone: "psx", playstation: "psx", playstation1: "psx", genesis: "megadrive", md: "megadrive",
+  sfc: "snes", superfamicom: "snes", supernintendo: "snes", famicom: "nes", gameboy: "gb",
+  gameboycolor: "gbc", gameboyadvance: "gba", arcade: "mame", turbografx: "pcengine", turbografx16: "pcengine",
+  megacd: "segacd", "32x": "sega32x", pokemonmini: "pokemini", commodore64: "c64", amiga: "amiga600",
+  msx: "msx1", spectrum: "zxspectrum", zx: "zxspectrum", fbalpha: "fbneo", scumm: "scummvm"
+};
+const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const FOLDER_ALIAS = {};
+SYSTEMS.forEach(s => { FOLDER_ALIAS[norm(s.id)] = s.id; FOLDER_ALIAS[norm(s.name)] = s.id; });
+Object.entries(ALIASES).forEach(([k, v]) => { FOLDER_ALIAS[norm(k)] = v; });
+function systemFromFolderName(name) { return FOLDER_ALIAS[norm(name)] || null; }
+
+/* ---------- Clasificación ---------- */
+function extOf(name) { const i = name.lastIndexOf("."); return i >= 0 ? name.slice(i + 1).toLowerCase() : ""; }
+function baseName(path) { return path.split("/").pop(); }
+
+function classify(fileName) {
+  const n = fileName.toLowerCase();
+  if (n.endsWith(".p8.png")) return { sys: "pico8" };
+  const ext = extOf(n);
+  if (UNSUPPORTED[ext]) return { sys: null, unsupported: UNSUPPORTED[ext] };
+  if (BAD_ARCHIVE.has(ext)) return { sys: null, bad: "X7 Game solo lee .zip. Descomprímelo o conviértelo a .zip antes." };
+  if (NOT_GAME.has(ext)) return { sys: null, ignore: true };
+  if (DEFAULTS[ext]) return { ...DEFAULTS[ext] };
+  if (EXT_MAP[ext]) return { sys: EXT_MAP[ext] };
+  return { sys: null, note: ext ? "Extensión ." + ext + " desconocida. Elige el sistema." : "Sin extensión. Elige el sistema." };
+}
+
+function classifyFolder(files) {
+  const results = files.map(f => ({ f, c: classify(baseName(f.rel)) }));
+  const scumm = results.find(r => extOf(r.f.rel) === "scummvm");
+  if (scumm) return { sys: "scummvm" };
+  const unsup = results.find(r => r.c.unsupported);
+  const sure = results.find(r => r.c.sys && !r.c.alts && extOf(r.f.rel) !== "bin");
+  if (sure) return { sys: sure.c.sys };
+  const cd = results.find(r => r.c.sys);
+  if (cd) return { ...cd.c };
+  if (unsup) return { sys: null, unsupported: unsup.c.unsupported };
+  return { sys: null, note: "No reconozco el contenido de esta carpeta. Elige el sistema." };
+}
+
+
+/* ---------- Estado ---------- */
+const state = { root: null, free: -1, cardCounts: {}, items: [], nextId: 1, copying: false, hlSys: null };
+const dl = { items: [], nextId: 1, jobs: [], filter: "" };
+
+function formatSize(n) {
+  if (n >= 1073741824) return (n / 1073741824).toFixed(2) + " GB";
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+  if (n >= 1024) return Math.round(n / 1024) + " KB";
+  return n + " B";
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "X-Token": TOKEN, "Content-Type": "application/json", ...(opts.headers || {}) } });
+  let data = null;
+  try { data = await r.json(); } catch (e) { /* sin cuerpo */ }
+  if (!r.ok) throw new Error((data && data.error) || ("Error " + r.status));
+  return data;
+}
+const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body) });
+
+function addEntries(entries) {
+  const loose = [];
+  const groups = new Map();
+  for (const e of entries) {
+    const parts = e.path.split("/").filter(Boolean);
+    if (parts.length === 1) loose.push({ rel: parts[0], file: e.file });
+    else {
+      const top = parts[0];
+      if (!groups.has(top)) groups.set(top, []);
+      groups.get(top).push({ parts: parts.slice(1), file: e.file });
+    }
+  }
+  loose.forEach(l => pushFile(l.rel, l.file, null));
+  for (const [top, list] of groups) {
+    const aliasSys = systemFromFolderName(top);
+    if (aliasSys) {
+      const sub = new Map();
+      for (const l of list) {
+        if (l.parts.length === 1) pushFile(l.parts[0], l.file, aliasSys);
+        else {
+          const g = l.parts[0];
+          if (!sub.has(g)) sub.set(g, []);
+          sub.get(g).push({ rel: l.parts.slice(1).join("/"), file: l.file });
+        }
+      }
+      for (const [g, files] of sub) pushFolder(g, files, aliasSys);
+    } else {
+      pushFolder(top, list.map(l => ({ rel: l.parts.join("/"), file: l.file })), null);
+    }
+  }
+  render();
+}
+
+function pushFile(name, file, forcedSys) {
+  const c = classify(name);
+  const sys = forcedSys && !c.unsupported && !c.bad && !c.ignore ? forcedSys : c.sys;
+  state.items.push({
+    id: state.nextId++, kind: "file", name, size: file.size, files: [{ rel: name, file }],
+    sys, alts: c.alts || [], note: c.note || "", unsupported: c.unsupported || null, bad: c.bad || null,
+    ignore: !!c.ignore, selected: false, status: ""
+  });
+}
+
+function pushFolder(name, files, forcedSys) {
+  const c = classifyFolder(files);
+  const sys = forcedSys && !c.unsupported ? forcedSys : c.sys;
+  state.items.push({
+    id: state.nextId++, kind: "folder", name, size: files.reduce((a, f) => a + f.file.size, 0), files,
+    sys, alts: c.alts || [], note: c.note || "", unsupported: c.unsupported || null, bad: null,
+    ignore: false, selected: false, status: ""
+  });
+}
+
+function isBlocked(it) { return !!(it.unsupported || it.bad || it.ignore); }
+function destOf(it) {
+  if (!it.sys) return "";
+  return "roms/" + it.sys + "/" + it.name + (it.kind === "folder" ? "/" : "");
+}
+function notesOf(it) {
+  const out = [];
+  if (it.unsupported) out.push(["err", it.unsupported + " no funciona en esta consola. No se copiará."]);
+  else if (it.bad) out.push(["err", it.bad]);
+  else if (it.ignore) out.push(["info", "No es un juego (imagen, texto u otro archivo). No se copiará."]);
+  else {
+    if (!it.sys) out.push(["warn", it.note || "Elige el sistema."]);
+    else if (it.note && it.alts.length) out.push(["warn", it.note]);
+    else if (it.note) out.push(["info", it.note]);
+  }
+  if (it.kind === "file" && /\.(cue|gdi)$/i.test(it.name) && !isBlocked(it))
+    out.push(["warn", "Un .cue necesita sus archivos .bin. Mejor mete el juego completo dentro de una carpeta."]);
+  if (it.sys && SYS[it.sys] && SYS[it.sys].bios)
+    out.push(["info", "Este sistema necesita BIOS: " + SYS[it.sys].bios + "."]);
+  const dup = state.items.some(o => o !== it && o.sys && o.sys === it.sys && o.name.toLowerCase() === it.name.toLowerCase());
+  if (dup) out.push(["warn", "Hay otro elemento con el mismo nombre y sistema en la lista."]);
+  if (it.status) out.push([it.statusKind || "info", it.status]);
+  return out;
+}
+function copyable(it) { return !!it.sys && !isBlocked(it); }
+
+/* ---------- Pantalla ---------- */
+const $ = id => document.getElementById(id);
+function el(tag, props = {}, children = []) {
+  const e = document.createElement(tag);
+  Object.entries(props).forEach(([k, v]) => {
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e[k] = v;
+  });
+  children.forEach(c => e.appendChild(c));
+  return e;
+}
+
+function sysOptions(select, withPlaceholder) {
+  select.textContent = "";
+  if (withPlaceholder) select.appendChild(el("option", { value: "", text: "— elige —" }));
+  FAMILIES.forEach(([fid, fname]) => {
+    const g = el("optgroup", { label: fname });
+    SYSTEMS.filter(s => s.fam === fid).forEach(s => g.appendChild(el("option", { value: s.id, text: s.name + "  (" + s.id + ")" })));
+    select.appendChild(g);
+  });
+}
+
+function renderMap() {
+  const map = $("map");
+  map.textContent = "";
+  const queued = {};
+  state.items.forEach(it => { if (copyable(it)) queued[it.sys] = (queued[it.sys] || 0) + 1; });
+  dl.items.forEach(d => { if (d.sys && !d.jobId) queued[d.sys] = (queued[d.sys] || 0) + 1; });
+  FAMILIES.forEach(([fid, fname]) => {
+    map.appendChild(el("div", { class: "fam", text: fname }));
+    const wrap = el("div", { class: "chips" });
+    SYSTEMS.filter(s => s.fam === fid).forEach(s => {
+      const chip = el("div", { class: "chip" + (queued[s.id] ? " has" : "") + (state.hlSys === s.id ? " hl" : ""), onclick: () => assignSelected(s.id) });
+      chip.title = s.name + (s.bios ? " · BIOS: " + s.bios : "");
+      chip.appendChild(el("span", { class: "f", text: s.id }));
+      if (s.bios) chip.appendChild(el("span", { class: "b", text: " ●" }));
+      chip.appendChild(el("span", { class: "nm", text: s.name }));
+      if (queued[s.id]) chip.appendChild(el("span", { class: "q", text: String(queued[s.id]) }));
+      if (state.root) {
+        const c = state.cardCounts[s.id];
+        if (c === null || c === undefined) chip.appendChild(el("span", { class: "nw", text: "nueva" }));
+        else chip.appendChild(el("span", { class: "c", text: String(c) }));
+      }
+      wrap.appendChild(chip);
+    });
+    map.appendChild(wrap);
+  });
+}
+
+function renderTable() {
+  const has = state.items.length > 0;
+  $("tbl").hidden = !has; $("toolbar").hidden = !has; $("empty").hidden = has;
+  const body = $("rows");
+  body.textContent = "";
+  state.items.forEach(it => {
+    const tr = el("tr", { class: (isBlocked(it) ? "blocked " : "") });
+    tr.addEventListener("mouseenter", () => { state.hlSys = it.sys; renderMap(); });
+    tr.addEventListener("mouseleave", () => { state.hlSys = null; renderMap(); });
+    const chk = el("input", { type: "checkbox", checked: it.selected });
+    chk.addEventListener("change", () => { it.selected = chk.checked; });
+    tr.appendChild(el("td", {}, [chk]));
+    const nm = el("td", { class: "name" });
+    nm.appendChild(document.createTextNode(it.name));
+    if (it.kind === "folder") nm.appendChild(el("span", { class: "tag", text: "carpeta · " + it.files.length + " archivos" }));
+    notesOf(it).forEach(([k, t]) => nm.appendChild(el("div", { class: "note " + k, text: t })));
+    tr.appendChild(nm);
+    tr.appendChild(el("td", { text: formatSize(it.size) }));
+    const sel = el("select");
+    sysOptions(sel, true);
+    sel.value = it.sys || "";
+    sel.disabled = isBlocked(it);
+    sel.addEventListener("change", () => { it.sys = sel.value || null; it.status = ""; render(); });
+    tr.appendChild(el("td", {}, [sel]));
+    tr.appendChild(el("td", { class: "dest", text: copyable(it) ? destOf(it) : "—" }));
+    body.appendChild(tr);
+  });
+  $("chkAll").checked = state.items.length > 0 && state.items.every(i => i.selected);
+}
+
+function renderSummary() {
+  const ready = state.items.filter(copyable);
+  const pending = state.items.filter(i => !i.sys && !isBlocked(i)).length;
+  const blocked = state.items.filter(isBlocked).length;
+  const bytes = ready.reduce((a, i) => a + i.size, 0);
+  const parts = [];
+  parts.push(ready.length + " listos para copiar (" + formatSize(bytes) + ")");
+  if (pending) parts.push(pending + " sin sistema");
+  if (blocked) parts.push(blocked + " no se copiarán");
+  parts.push(state.root ? "Tarjeta elegida" : "Falta elegir la tarjeta");
+  $("summary").textContent = parts.join(" · ");
+  $("btnCopy").disabled = !(state.root && ready.length && !state.copying);
+}
+
+function render() { renderMap(); renderTable(); renderSummary(); renderDl(); }
+
+function assignSelected(sysId) {
+  const onDl = !$("paneDl").hidden;
+  if (onDl) {
+    const sel = dl.items.filter(i => i.selected && !i.jobId);
+    if (!sel.length) return;
+    sel.forEach(i => { i.sys = sysId; });
+  } else {
+    const sel = state.items.filter(i => i.selected && !i.unsupported && !i.bad);
+    if (!sel.length) return;
+    sel.forEach(i => { i.sys = sysId; i.status = ""; });
+  }
+  render();
+}
+
+/* ---------- Tarjeta ---------- */
+function setCard(msg, kind) { const c = $("cardState"); c.textContent = msg; c.className = kind || "muted"; }
+
+async function scanCard() {
+  const d = await api("/api/scan");
+  state.cardCounts = {};
+  SYSTEMS.forEach(s => { state.cardCounts[s.id] = Object.prototype.hasOwnProperty.call(d.dirs, s.id) ? d.dirs[s.id] : null; });
+  state.free = d.free;
+}
+
+function cardMsg() {
+  return "Tarjeta lista: " + state.root + (state.free >= 0 ? " · libres " + formatSize(state.free) : "");
+}
+
+async function useRoot(path) {
+  try {
+    const d = await post("/api/root", { path });
+    state.root = d.root; state.free = d.free;
+    await scanCard();
+    setCard(cardMsg(), "ok");
+  } catch (e) {
+    state.root = null;
+    setCard(e.message, "err");
+  }
+  render();
+}
+
+async function detect() {
+  const box = $("drives");
+  box.textContent = "";
+  let c = [];
+  try { c = (await api("/api/candidates")).candidates || []; } catch (e) { setCard(e.message, "err"); return; }
+  c.forEach(p => box.appendChild(el("button", { text: p, onclick: () => useRoot(p) })));
+  if (c.length === 1 && !state.root) await useRoot(c[0]);
+  else if (!c.length && !state.root) setCard("No encontré una tarjeta con carpeta roms. Conecta la consola con «Transfer files» y pulsa «Buscar tarjeta de nuevo», o escribe la ruta.", "err");
+}
+
+/* ---------- Copia ---------- */
+function logLine(text, kind) {
+  const d = el("div", { text });
+  if (kind) d.style.color = kind === "err" ? "var(--err)" : kind === "ok" ? "var(--ok)" : "var(--warn)";
+  $("log").appendChild(d); $("log").scrollTop = 1e9;
+}
+
+function upload(sys, rel, file, overwrite, onBytes) {
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", "/api/file?sys=" + encodeURIComponent(sys) + "&rel=" + encodeURIComponent(rel) + (overwrite ? "&overwrite=1" : ""));
+    x.setRequestHeader("X-Token", TOKEN);
+    let last = 0;
+    x.upload.onprogress = e => { onBytes(e.loaded - last); last = e.loaded; };
+    x.onload = () => {
+      if (x.status === 200) { onBytes(file.size - last); res("ok"); }
+      else if (x.status === 409) res("exists");
+      else { let m = "Error " + x.status; try { m = JSON.parse(x.responseText).error || m; } catch (e) { /* sin cuerpo */ } rej(new Error(m)); }
+    };
+    x.onerror = () => rej(new Error("Se perdió la conexión con el programa"));
+    x.send(file);
+  });
+}
+
+async function existsOnCard(sys, rel) {
+  const d = await api("/api/exists?sys=" + encodeURIComponent(sys) + "&rel=" + encodeURIComponent(rel));
+  return d.exists;
+}
+
+async function doCopy() {
+  if (!state.root) return;
+  const jobs = state.items.filter(copyable);
+  if (!jobs.length) return;
+  const overwrite = $("chkOver").checked;
+  const total = jobs.reduce((a, i) => a + i.size, 0);
+  try { await scanCard(); } catch (e) { /* se vuelve a comprobar al copiar */ }
+  if (state.free >= 0 && total + 32 * 1048576 > state.free) {
+    logLine("No hay espacio suficiente: necesitas " + formatSize(total) + " y la tarjeta tiene " + formatSize(state.free) + " libres.", "err");
+    return;
+  }
+  state.copying = true; renderSummary();
+  $("log").textContent = ""; $("bar").style.width = "0%";
+  let done = 0, ok = 0, skipped = 0, failed = 0;
+  const denom = total || 1;
+  const onBytes = n => { done += n; $("bar").style.width = Math.min(100, (done / denom) * 100).toFixed(1) + "%"; };
+
+  for (const it of jobs) {
+    try {
+      let copiedHere = 0, skippedHere = 0;
+      for (const f of it.files) {
+        const rel = it.kind === "folder" ? it.name + "/" + f.rel : f.rel;
+        if (!overwrite && await existsOnCard(it.sys, rel)) { skippedHere++; onBytes(f.file.size); continue; }
+        const r = await upload(it.sys, rel, f.file, overwrite, onBytes);
+        if (r === "exists") skippedHere++; else copiedHere++;
+      }
+      if (skippedHere && !copiedHere) { skipped++; it.status = "Ya estaba en la tarjeta. No se copió."; it.statusKind = "warn"; logLine("Omitido (ya existe): " + destOf(it), "warn"); }
+      else { ok++; it.status = "Copiado" + (skippedHere ? " (" + skippedHere + " archivos ya existían)" : "") + "."; it.statusKind = "ok"; logLine("Copiado: " + destOf(it), "ok"); }
+    } catch (e) {
+      failed++; it.status = "Error: " + e.message; it.statusKind = "err";
+      logLine("Error en " + it.name + ": " + e.message, "err");
+    }
+  }
+  $("bar").style.width = "100%";
+  logLine("Terminado: " + ok + " copiados, " + skipped + " omitidos, " + failed + " con error.", failed ? "err" : "ok");
+  logLine("Antes de desconectar, expulsa la unidad en Windows («Expulsar»). Luego reinicia la consola.");
+  state.copying = false;
+  try { await scanCard(); setCard(cardMsg(), "ok"); } catch (e) { /* ignorar */ }
+  render();
+}
+
+/* ---------- Entrada de archivos ---------- */
+async function walk(entry, prefix, out) {
+  if (entry.isFile) {
+    const file = await new Promise((res, rej) => entry.file(res, rej));
+    out.push({ path: prefix + entry.name, file });
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    let batch;
+    do {
+      batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+      for (const c of batch) await walk(c, prefix + entry.name + "/", out);
+    } while (batch.length);
+  }
+}
+
+async function handleDrop(dt) {
+  const items = [...dt.items].filter(i => i.kind === "file");
+  const entries = items.map(i => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null));
+  const plain = [...dt.files];
+  const out = [];
+  if (entries.length && entries.every(Boolean)) { for (const e of entries) await walk(e, "", out); }
+  else plain.forEach(f => out.push({ path: f.name, file: f }));
+  addEntries(out);
+}
+
+/* ---------- Descargas ---------- */
+function nameFromUrl(u) {
+  let last = "";
+  try { last = decodeURIComponent(new URL(u).pathname.split("/").filter(Boolean).pop() || ""); } catch (e) { last = ""; }
+  last = last.replace(/[<>:"\/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/, "").trim();
+  return last || "descarga";
+}
+
+function addLinks(list) {
+  let added = 0;
+  for (const l of list) {
+    if (dl.items.some(d => d.url === l.url)) continue;
+    const name = l.name || nameFromUrl(l.url);
+    const c = classify(name);
+    dl.items.push({
+      id: dl.nextId++, url: l.url, name, sys: c.unsupported || c.bad || c.ignore ? null : c.sys,
+      alts: c.alts || [], note: c.note || "", unsupported: c.unsupported || null, bad: c.bad || null,
+      selected: true, jobId: null
+    });
+    added++;
+  }
+  render();
+  return added;
+}
+
+function parseLinks(text) {
+  const out = [];
+  for (const raw of text.split(/\s+/)) {
+    const t = raw.trim();
+    if (!/^https?:\/\//i.test(t)) continue;
+    out.push({ url: t, name: nameFromUrl(t) });
+  }
+  return out;
+}
+
+function dlJob(d) { return dl.jobs.find(j => j.id === d.jobId); }
+
+function renderDl() {
+  const has = dl.items.length > 0;
+  $("dlTbl").hidden = !has; $("dlToolbar").hidden = !has; $("dlEmpty").hidden = has;
+  const body = $("dlRows");
+  body.textContent = "";
+  const f = dl.filter.toLowerCase();
+  dl.items.forEach(d => {
+    if (f && !d.name.toLowerCase().includes(f)) return;
+    const started = d.jobId !== null;
+    const tr = el("tr", { class: d.unsupported || d.bad ? "blocked" : "" });
+    const chk = el("input", { type: "checkbox", checked: d.selected, disabled: started });
+    chk.addEventListener("change", () => { d.selected = chk.checked; });
+    tr.appendChild(el("td", {}, [chk]));
+    const nm = el("td", { class: "name" });
+    const inp = el("input", { type: "text", value: d.name, disabled: started });
+    inp.addEventListener("change", () => { d.name = inp.value.trim() || d.name; renderDl(); });
+    nm.appendChild(inp);
+    nm.appendChild(el("div", { class: "url", text: d.url, style: "font-size:11px;color:var(--muted);word-break:break-all" }));
+    if (d.unsupported) nm.appendChild(el("div", { class: "note err", text: d.unsupported + " no funciona en esta consola." }));
+    else if (d.bad) nm.appendChild(el("div", { class: "note err", text: d.bad }));
+    else if (!d.sys) nm.appendChild(el("div", { class: "note warn", text: d.note || "Elige el sistema." }));
+    else if (d.note && d.alts.length) nm.appendChild(el("div", { class: "note warn", text: d.note }));
+    tr.appendChild(nm);
+    const sel = el("select");
+    sysOptions(sel, true);
+    sel.value = d.sys || "";
+    sel.disabled = started || !!d.unsupported || !!d.bad;
+    sel.addEventListener("change", () => { d.sys = sel.value || null; render(); });
+    tr.appendChild(el("td", {}, [sel]));
+    tr.appendChild(el("td", { class: "dest", text: d.sys ? "roms/" + d.sys + "/" + d.name : "—" }));
+    body.appendChild(tr);
+  });
+  $("dlAll").checked = dl.items.length > 0 && dl.items.every(i => i.selected);
+  renderJobs();
+}
+
+function renderJobs() {
+  const has = dl.jobs.length > 0;
+  $("jobsTbl").hidden = !has; $("jobsEmpty").hidden = has;
+  const body = $("jobsRows");
+  body.textContent = "";
+  dl.jobs.forEach(j => {
+    const tr = el("tr");
+    tr.appendChild(el("td", { class: "name", text: j.name }));
+    tr.appendChild(el("td", { text: j.sys }));
+    const td = el("td");
+    const pct = j.total > 0 ? Math.min(100, (j.done / j.total) * 100) : (j.state === "listo" ? 100 : 0);
+    let label = j.state;
+    if (j.state === "descargando") label = formatSize(j.done) + (j.total > 0 ? " de " + formatSize(j.total) : "");
+    if (j.state === "listo") label = "Listo · " + formatSize(j.done);
+    td.appendChild(el("div", { text: label, class: j.state === "error" ? "note err" : j.state === "listo" ? "note ok" : "note info" }));
+    if (j.error) td.appendChild(el("div", { class: "note err", text: j.error }));
+    const bar = el("div", { class: "progress mini" });
+    const inner = el("div"); inner.style.width = pct.toFixed(1) + "%";
+    bar.appendChild(inner); td.appendChild(bar);
+    tr.appendChild(td);
+    const act = el("td");
+    if (j.state === "cola" || j.state === "descargando") act.appendChild(el("button", { text: "Cancelar", onclick: () => post("/api/cancel", { id: j.id }) }));
+    tr.appendChild(act);
+    body.appendChild(tr);
+  });
+}
+
+let pollTimer = null, lastDone = 0;
+async function pollJobs() {
+  try {
+    const d = await api("/api/jobs");
+    dl.jobs = d.jobs || [];
+    const finished = dl.jobs.filter(j => j.state === "listo").length;
+    if (finished !== lastDone) { lastDone = finished; try { await scanCard(); setCard(cardMsg(), "ok"); renderMap(); } catch (e) { /* ignorar */ } }
+    renderJobs();
+    const busy = dl.jobs.some(j => j.state === "cola" || j.state === "descargando");
+    if (!busy && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  } catch (e) { /* el aviso de conexión perdida lo da el latido */ }
+}
+function ensurePolling() { if (!pollTimer) pollTimer = setInterval(pollJobs, 700); pollJobs(); }
+
+async function startDownloads() {
+  if (!state.root) { $("findNote").textContent = "Primero elige la tarjeta."; $("findNote").className = "note err"; return; }
+  const sel = dl.items.filter(d => d.selected && d.jobId === null && d.sys && !d.unsupported && !d.bad);
+  const missing = dl.items.filter(d => d.selected && d.jobId === null && !d.sys && !d.unsupported && !d.bad).length;
+  if (!sel.length) { $("findNote").textContent = missing ? "Elige el sistema de los archivos marcados." : "No hay nada marcado para descargar."; $("findNote").className = "note warn"; return; }
+  const overwrite = $("chkOver").checked;
+  for (const d of sel) {
+    try {
+      const r = await post("/api/download", { url: d.url, sys: d.sys, name: d.name, overwrite });
+      d.jobId = r.id;
+    } catch (e) {
+      dl.jobs.push({ id: -d.id, name: d.name, sys: d.sys, state: "error", done: 0, total: 0, error: e.message });
+    }
+  }
+  $("findNote").textContent = missing ? missing + " archivos marcados no tienen sistema y no se descargaron." : "";
+  $("findNote").className = "note warn";
+  render();
+  ensurePolling();
+}
+
+async function findLinks() {
+  const u = $("pageUrl").value.trim();
+  const note = $("findNote");
+  if (!/^https?:\/\//i.test(u)) { note.textContent = "La dirección debe empezar por http:// o https://"; note.className = "note err"; return; }
+  note.textContent = "Buscando enlaces…"; note.className = "note info";
+  try {
+    const d = await post("/api/fetchlinks", { url: u });
+    const n = addLinks(d.links || []);
+    note.textContent = d.direct ? "El enlace es un archivo directo; lo añadí a la lista." : (d.links.length ? "Encontré " + d.links.length + " enlaces a archivos de juego (" + n + " nuevos)." : "No encontré enlaces a archivos de juego en esa página. Puede que los cree con JavaScript o que haya que entrar en otra página.");
+    note.className = "note " + (d.links.length ? "ok" : "warn");
+  } catch (e) { note.textContent = e.message; note.className = "note err"; }
+}
+
+/* ---------- Arranque ---------- */
+let pingFails = 0;
+async function heartbeat() {
+  try { await api("/api/ping"); pingFails = 0; $("lost").style.display = "none"; }
+  catch (e) { if (++pingFails >= 3) $("lost").style.display = "block"; }
+}
+
+function showTab(which) {
+  const games = which === "games";
+  $("paneGames").hidden = !games; $("paneDl").hidden = games;
+  $("tabGames").classList.toggle("on", games); $("tabDl").classList.toggle("on", !games);
+}
+
+function init() {
+  sysOptions($("bulkSys"), true);
+  sysOptions($("dlBulkSys"), true);
+  $("tabGames").addEventListener("click", () => showTab("games"));
+  $("tabDl").addEventListener("click", () => showTab("dl"));
+  $("btnDetect").addEventListener("click", detect);
+  $("btnPath").addEventListener("click", () => useRoot($("pathIn").value));
+  $("pathIn").addEventListener("keydown", e => { if (e.key === "Enter") useRoot($("pathIn").value); });
+  $("btnFiles").addEventListener("click", () => $("inFiles").click());
+  $("btnFolder").addEventListener("click", () => $("inFolder").click());
+  $("inFiles").addEventListener("change", e => { addEntries([...e.target.files].map(f => ({ path: f.name, file: f }))); e.target.value = ""; });
+  $("inFolder").addEventListener("change", e => { addEntries([...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }))); e.target.value = ""; });
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach(t => window.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+  window.addEventListener("dragleave", e => { if (e.target === document.documentElement || e.target === document.body) drop.classList.remove("over"); });
+  window.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); showTab("games"); handleDrop(e.dataTransfer); });
+  $("chkAll").addEventListener("change", e => { state.items.forEach(i => { i.selected = e.target.checked; }); renderTable(); });
+  $("btnAssign").addEventListener("click", () => { const v = $("bulkSys").value; if (v) assignSelected(v); });
+  $("btnRemove").addEventListener("click", () => { state.items = state.items.filter(i => !i.selected); render(); });
+  $("btnClear").addEventListener("click", () => { state.items = []; render(); });
+  $("btnCopy").addEventListener("click", doCopy);
+  $("btnAddLinks").addEventListener("click", () => {
+    const list = parseLinks($("dlText").value);
+    const n = addLinks(list);
+    $("findNote").textContent = list.length ? n + " enlaces añadidos." : "No encontré enlaces que empiecen por http:// o https://";
+    $("findNote").className = "note " + (list.length ? "ok" : "warn");
+    if (list.length) $("dlText").value = "";
+  });
+  $("btnFindLinks").addEventListener("click", findLinks);
+  $("pageUrl").addEventListener("keydown", e => { if (e.key === "Enter") findLinks(); });
+  $("dlFilter").addEventListener("input", e => { dl.filter = e.target.value; renderDl(); });
+  $("dlAll").addEventListener("change", e => { dl.items.forEach(i => { if (i.jobId === null) i.selected = e.target.checked; }); renderDl(); });
+  $("btnDlAssign").addEventListener("click", () => { const v = $("dlBulkSys").value; if (!v) return; dl.items.forEach(i => { if (i.selected && i.jobId === null && !i.unsupported && !i.bad) i.sys = v; }); render(); });
+  $("btnDlRemove").addEventListener("click", () => { dl.items = dl.items.filter(i => !(i.selected && i.jobId === null)); render(); });
+  $("btnDlStart").addEventListener("click", startDownloads);
+  $("btnJobsClear").addEventListener("click", async () => { await post("/api/clear", {}); dl.items = dl.items.filter(i => { const j = dlJob(i); return !(j && !["cola", "descargando"].includes(j.state)); }); await pollJobs(); render(); });
+  window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + TOKEN));
+  heartbeat(); setInterval(heartbeat, 3000);
+  render();
+  detect();
+}
+window.__x7 = { classify, classifyFolder, systemFromFolderName, state, dl, addEntries, addLinks, parseLinks, findLinks, render, useRoot, doCopy, startDownloads, pollJobs, scanCard, SYSTEMS };
+init();
+</script>
+</body>
+</html>

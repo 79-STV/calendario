@@ -1,11 +1,5 @@
-*.iml
-.gradle
-/local.properties
-/.idea
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
-app/build
+# Se genera con ./build.sh y se publica como archivo de una Release
+dist/
+.e2e-work/
+.x7part
+*.x7part

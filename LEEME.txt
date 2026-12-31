@@ -1,0 +1,66 @@
+CARGADOR DE JUEGOS X7  (CargadorX7.exe)
+=======================================
+
+Programa para Windows 10/11 de 64 bits. No hay que instalar nada: doble clic
+en dist/CargadorX7.exe. Se abre en su propia ventana (usa Microsoft Edge o
+Google Chrome, que Windows ya trae o tú ya tienes) y se cierra solo al cerrar
+la ventana.
+
+PRIMERA VEZ: Windows puede mostrar "Windows protegió su PC" porque el programa
+no tiene firma digital. Pulsa "Más información" y luego "Ejecutar de todas
+formas". Si tu antivirus lo bloquea, es un falso positivo habitual en
+programas nuevos sin firmar; puedes comprobar que el archivo no cambió con el
+SHA-256 de dist/CargadorX7.exe.sha256 (en PowerShell:
+Get-FileHash .\CargadorX7.exe).
+
+USO
+  1. Conecta la consola (Settings > System > Transfer files) o pon la tarjeta
+     en un lector. El programa busca solo la carpeta roms de la unidad X7DATA.
+     Si no la encuentra, escribe la ruta (por ejemplo E:\roms) y pulsa "Usar".
+  2. Pestaña "Mis juegos": arrastra archivos o carpetas. Revisa la columna
+     "Sistema" y "Se copiará a" y pulsa "Copiar a la tarjeta".
+  3. Pestaña "Descargas": pega enlaces directos (uno por línea) o la dirección
+     de una página para que busque los enlaces a archivos de juego. Elige el
+     sistema de cada uno y pulsa "Descargar marcados". Se guardan directamente
+     en la carpeta del sistema de la tarjeta.
+  4. Antes de desconectar, expulsa la unidad en Windows.
+
+QUÉ HACE
+  - Clasifica por extensión y muestra el mapa de carpetas de X7 Game.
+  - Una carpeta con varios archivos (.cue + .bin) se copia entera. Una carpeta
+    con nombre de sistema (gba, snes, psx...) reparte su contenido.
+  - No sobrescribe lo que ya existe, salvo que lo marques.
+  - Comprueba el espacio libre antes de copiar o descargar.
+  - Rechaza lo que la consola no ejecuta (DS, 3DS, N64, GameCube/Wii, Switch,
+    PSP, Dreamcast) y los .7z/.rar.
+  - Avisa de qué BIOS necesita cada sistema y dónde va.
+  - Escribe primero un archivo temporal (.x7part) y lo renombra al terminar,
+    para no dejar archivos a medias si se corta.
+  - Rechaza páginas HTML que se hagan pasar por un archivo (captchas, avisos).
+
+DESCARGAS: USO RESPONSABLE
+  Usa solo enlaces de archivos que tengas derecho a descargar: juegos
+  gratuitos, shareware, homebrew o copias de tus propios juegos. La
+  herramienta es genérica y no está pensada para ningún sitio concreto.
+
+SEGURIDAD
+  - El programa solo escucha en tu propio equipo (127.0.0.1) y cada orden lleva
+    una clave aleatoria que cambia en cada ejecución. Otras páginas web o
+    programas de la red no pueden darle órdenes.
+  - Solo escribe dentro de la carpeta roms que elijas.
+  - No envía nada a ningún servidor; solo se conecta a los enlaces que tú pones.
+
+LÍMITES CONOCIDOS
+  - La parte de Windows (ventana, detección de unidades y espacio libre) está
+    compilada pero no se pudo probar en un Windows real. La lógica de copia,
+    descarga, seguridad y la interfaz sí se probaron (pruebas automáticas).
+  - Páginas que generan sus enlaces con JavaScript o piden iniciar sesión no
+    se pueden leer; en ese caso pega los enlaces directos.
+  - Una descarga que se interrumpe vuelve a empezar de cero (no hay reanudar).
+  - Las carpetas y extensiones salen de la guía de X7 Game; si tu versión
+    difiere, la guía de usuario manda.
+
+PARA DESARROLLADORES
+  ./build.sh                  compila para Windows (necesita Go) y corre las pruebas
+  go test ./...               pruebas del servidor
+  node tests/e2e.mjs <chrome-headless-shell>   prueba completa con navegador
