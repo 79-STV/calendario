@@ -1,46 +1,39 @@
-# Horario 📅
+# Cargador de juegos X7
 
-App de **horario de clases** para Android, minimalista e intuitiva. **Sin IA en la nube, sin internet, sin API keys.**
+Programa para Windows (`CargadorX7.exe`) que clasifica, descarga y copia juegos a la tarjeta de una consola R36SX/SF3000/GB350 con firmware [X7 Game](https://github.com/MarsInsanity/X7Game), en la carpeta correcta de cada sistema.
 
-Reescrita desde cero en Kotlin + Jetpack Compose, reemplazando por completo la dependencia de la API de Gemini del proyecto original.
+- Clasifica por extensión y muestra un mapa de carpetas de `roms/`.
+- Copia archivos y carpetas (juegos de varios archivos como `.cue` + `.bin`).
+- Gestor de descargas: enlaces directos o una página de la que extraer enlaces.
+- Comprueba el espacio libre y no sobrescribe sin que lo pidas.
+- Rechaza lo que la consola no ejecuta (DS, 3DS, N64, GameCube/Wii, Switch, PSP, Dreamcast).
 
-## Funciones
+Las instrucciones de uso están en [LEEME.txt](LEEME.txt).
 
-Dos pestañas: **📅 Horario** y **📝 Notas**.
+## Compilar
 
-### Horario
-- 🗓️ Horario semanal (Lunes a Domingo) con selector de día.
-- ➕ Agregar / editar / borrar clases: materia, aula/nota, día, hora de inicio y fin, color.
-- 📋 **Pegar horario (texto):** pega tu horario y la app detecta **día, materia, hora y aula automáticamente**. Incluye un botón **"Copiar prompt para mi IA"**: copias el prompt, se lo das a tu IA (ChatGPT, Gemini...) junto con la foto/texto de tu horario, y pegas aquí el resultado ya ordenado.
-- 📱 **Compartir por QR:** genera un código QR con tu horario y otra persona lo escanea para copiarlo al instante (menú ⋮ → Compartir).
+Requiere Go 1.22 o superior.
 
-### Notas (calculadora de calificaciones)
-- 📚 Crea materias como **lista desplegable** que muestra su **nota/promedio** con color.
-- Al desplegar, agregas **actividades** con **nombre + nota + porcentaje editable**.
-- Botón **"Usar plantilla"** predefinida (Taller/Quiz/Parcial/Final), editable.
-- Calcula la **nota ponderada** = Σ(nota × %/100).
-- **Colores (escala 1.0–5.0, aprueba en 3.0):** 🔴 1.0–2.9 · 🟠 3.0–3.8 · 🟢 3.9–5.0.
+```sh
+./build.sh          # pruebas + dist/CargadorX7.exe (Windows 64 bits)
+go test ./...       # solo las pruebas del servidor
+node tests/e2e.mjs <ruta-a-chrome-headless-shell>   # prueba completa con navegador
+```
 
-### Apariencia
-- 🎨 **Tema:** sigue al del teléfono por defecto, con opción de forzar **Claro / Oscuro / Negro (AMOLED)**.
-- 🌈 **Color de acento** elegible (12 colores).
-- 📱 Barra de navegación flotante y formas redondeadas.
+En Windows, sin `build.sh`:
 
-### General
-- 💾 Guardado local con **Room**. Todo offline.
+```powershell
+go build -ldflags "-s -w -H=windowsgui" -o CargadorX7.exe .
+```
 
-## Tecnología
+## Cómo funciona
 
-- Kotlin + Jetpack Compose (Material 3)
-- Room (persistencia local)
-- minSdk 24 · targetSdk 34
+El `.exe` incrusta la interfaz (`ui/index.html`) y levanta un servidor solo en `127.0.0.1` con una clave aleatoria por ejecución. Abre la interfaz en una ventana de aplicación de Edge o Chrome. El servidor escribe únicamente dentro de la carpeta `roms` elegida y valida cada nombre de archivo.
 
-## Cómo compilar y ejecutar
+## Estado
 
-**Requisito:** [Android Studio](https://developer.android.com/studio).
+La lógica de copia, descarga y seguridad y la interfaz tienen pruebas automáticas. La parte propia de Windows (abrir la ventana, detectar unidades, leer el espacio libre) está compilada pero no se probó en un Windows real.
 
-1. Abre **Android Studio** → **Open** → elige la carpeta del proyecto.
-2. Deja que Gradle sincronice (descarga dependencias la primera vez).
-3. **Run** ▶️ en un emulador o tu teléfono.
+## Uso responsable
 
-> No hay nada de Gemini ni archivos `.env` / claves de API. La app funciona 100 % offline y no pide permisos especiales.
+Usa el gestor de descargas solo con archivos que tengas derecho a descargar: juegos gratuitos, shareware, homebrew o copias de tus propios juegos.
